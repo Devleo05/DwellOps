@@ -3,11 +3,12 @@ import AppError from './AppError.js';
 export function createRateLimiter({
   windowMs = 15 * 60 * 1000,
   maxRequests = 20,
+  skipInTest = true,
 } = {}) {
   const buckets = new Map();
 
   return function rateLimit(req, _res, next) {
-    if (process.env.NODE_ENV === 'test') {
+    if (skipInTest && process.env.NODE_ENV === 'test') {
       return next();
     }
 

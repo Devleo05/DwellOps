@@ -25,6 +25,13 @@ DwellOps replaces informal tracking with a layered Express/MongoDB API and a rol
 | Manager dashboard | Aggregation: status counts, 5 oldest unresolved, avg Open-to-Resolved hours | [dashboard.service.js](server/services/dashboard.service.js) |
 | Uniform errors | Central `AppError` and `errorHandler` returning `{ error: { code, message, details } }` | [errorHandler.js](server/middleware/errorHandler.js) |
 
+## Tech stack
+
+- **Frontend:** React 19, Vite 6, React Router 7, plain CSS design tokens, zero-dependency SVG icons
+- **Backend:** Node.js 18+ (ESM), Express 4, Mongoose 8, JWT, `bcryptjs`, `express-validator`, `helmet`, `cors`
+- **Database:** MongoDB 7 (unique, single-field, and compound `$text` indexes; aggregation pipeline)
+- **Testing & Quality:** Jest, Supertest, `mongodb-memory-server`, ESLint
+
 ## Architecture
 
 The React Vite client (`client/`) proxies `/api` requests with Bearer JWT headers to the Express API (`server/`), which follows `routes -> controllers -> services -> models` over MongoDB. Detailed layer diagrams, sequence/state machines, security tradeoffs, and test traceability are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -56,7 +63,7 @@ Demo accounts (`password123`): tenant `alice@dwellops.dev` or `bob@dwellops.dev`
 cd server && npm test -- --coverage
 ```
 
-Measured result: 6 test suites passed, 40 tests passed (`health`, `auth`, `requests`, `workflow`, `similar`, `dashboard`); `server/services` coverage 91.89% statements / 93.00% lines / 100% functions.
+Measured result: 8 test suites passed, 48 tests passed (`health`, `auth`, `requests`, `workflow`, `similar`, `dashboard`, `rateLimit`, `errorHandler`). Coverage: overall 91.66% statements / 92.57% lines; `server/services` 91.89% statements / 93.00% lines / 100% functions; `server/middleware` 89.47% statements / 90.27% lines / 100% functions.
 
 ## Screenshots
 
@@ -76,11 +83,13 @@ Capture details and seeded states are documented in [docs/SCREENSHOTS.md](docs/S
 - JWTs are stored in `localStorage` without a server-side revocation list; auth rate limiting is in-memory per process.
 - No automated frontend unit or E2E test suite (verified via `cd client && npm run lint && npm run build`).
 
-## AI usage disclosure
+## AI development experience (Code0)
 
-| Task | Assistance | Independent Verification | Outcome |
-|------|------------|--------------------------|---------|
-| Submission polish check | Audited assets and branch state via Code0 | 39/39 tests, lint, Vite build, `wc -l` check | Flagged missing PNGs; no fake links added |
-| Workflow, duplicate, dashboard | Implemented atomic transitions, `$text`, aggregation | 39/39 Jest tests + hand-verified 4h avg + `seed` | Merged to `main` |
-| Editorial UI and icon fix | Built React screens, theme toggle, fixed SVG masks | ESLint, Vite build, live light/dark screenshots | Icons verified visible in both themes |
-| Backend hardening | Fixed layer shortcuts, reopen metric, rate limiter | 40/40 tests, 93% service line coverage, lint | Merged to `main` |
+Code0 (VS Code extension) was used as a scoped pair programmer guided by project architecture and git rules: each task was isolated on a feature branch, limited to a clear objective, and independently verified by running Jest coverage suites, ESLint, Vite builds, and manual browser checks before committing.
+
+| Task | How Code0 Helped | Independent Verification | Outcome |
+|------|------------------|--------------------------|---------|
+| Submission polish audit | Checked branch state, README cap, and missing assets without fabricating links | 39/39 Jest tests, ESLint, Vite build, `wc -l README.md` | Identified missing PNGs cleanly |
+| Auth rate limiter tests | Added `skipInTest` flag and 4 Supertest cases for 429 and window reset | 7 suites / 44 tests passing; `rateLimit.js` 88.23% lines; lint | Committed (`affae3a`) |
+| Central errorHandler tests | Built minimal Express harness testing ValidationError, CastError, 11000, 500 | 8 suites / 48 tests; `errorHandler.js` 94.73% lines; lint | Committed (`65af27b`) |
+| Tech stack and docs sync | Added Tech stack, Code0 summary, and synced ARCHITECTURE.md metrics | 48/48 tests, ESLint, Vite build, `wc -l README.md`, link check | Final submission PR |
