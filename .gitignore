@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+.idea/
+
+# Untracked working docs
+Instructions.md
+Context.md
+Problem_Statement.md
+Implementation.md
+docs/ai-log.md
