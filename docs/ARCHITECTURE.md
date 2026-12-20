@@ -2,13 +2,13 @@
 
 ## 1. Purpose and Scope of This Document
 
-This document describes the implemented architecture, data model, workflows, security controls, concurrency guarantees, and test traceability of DwellOps, a MERN maintenance request tracker for small residential buildings. Every statement is derived from source files in `server/` and `client/` as audited on branch `docs/submission-polish`.
+This document describes the implemented architecture, data model, workflows, security controls, concurrency guarantees, and test traceability of DwellOps, a MERN maintenance request tracker for small residential buildings. Every statement is derived from tracked source files in `server/` and `client/`.
 
-Implemented scope includes role-based authentication (`tenant`, `manager`), maintenance request CRUD with filtering and pagination, atomic status transitions with history, manager assignment, comments with `Closed` read-only enforcement, text-indexed duplicate detection on open tickets, manager dashboard aggregation, a React SPA with light/dark theming, a MongoDB seed script, and 6 Jest/Supertest API test suites.
+Implemented scope includes role-based authentication (`tenant`, `manager`), auth rate limiting, maintenance request CRUD with filtering and pagination, atomic status transitions with history, manager assignment, comments with `Closed` read-only enforcement, text-indexed duplicate detection on open tickets, manager dashboard aggregation, a React SPA with light/dark theming, a MongoDB seed script, and 6 Jest/Supertest API test suites.
 
-Deliberately out of scope (per project specification): email/SMS/push notifications, file uploads, real-time WebSocket updates, password reset, SLA timers, multi-building tenancy, soft deletes, and CSV/PDF exports.
+Deliberately out of scope: email/SMS/push notifications, file uploads, real-time WebSocket updates, password reset, SLA timers, multi-building tenancy, soft deletes, and CSV/PDF exports.
 
-Source: `Context.md`, `Problem_Statement.md`, `README.md`, `server/app.js`, `client/src/App.jsx`.
+Source: `README.md`, `server/app.js`, `client/src/App.jsx`.
 
 ## 2. Problem Statement
 
@@ -19,9 +19,9 @@ Tenants and building managers in small residential buildings coordinate maintena
 3. Duplicate reports for shared building problems (such as a corridor leak) because tenants cannot see whether an open ticket already exists.
 4. No operational view for managers showing status counts, longest-waiting unresolved tickets, or average resolution turnaround.
 
-Ad hoc phone and chat channels fail because they lack enforced state transitions, role-based access boundaries, and structured history. DwellOps guarantees strict tenant/manager isolation, non-skipping status transitions with atomic concurrency protection, privacy-preserving duplicate lookup across open tickets, and deterministic aggregation of backlog and Open-to-Resolved turnaround metrics.
+Ad hoc phone and chat channels fail because they lack enforced state transitions, role-based access boundaries, and structured history. DwellOps enforces tenant/manager isolation on ticket and dashboard endpoints, non-skipping status transitions with atomic concurrency protection, privacy-preserving duplicate lookup across open tickets, and automated MongoDB aggregation of backlog counts, oldest unresolved age, and Open-to-Resolved turnaround metrics.
 
-Source: `Problem_Statement.md`, `Context.md`, `server/services/request.service.js`, `server/services/dashboard.service.js`.
+Source: `README.md`, `server/services/request.service.js`, `server/services/dashboard.service.js`.
 
 ## 3. System Context
 
@@ -44,31 +44,27 @@ Source: `client/index.html`, `client/vite.config.js`, `client/src/api/client.js`
 flowchart TD
   Client["client/src/api/*"] --> Routes["server/routes/*"]
   Routes --> AuthMW["server/middleware/auth.js"]
+  Routes --> RateMW["server/middleware/rateLimit.js"]
   Routes --> ValMW["server/middleware/validate.js"]
   Routes --> Controllers["server/controllers/*"]
-  Controllers --> Services["server/services/*"]
+  AuthMW --> Config["server/config/env.js"]
+  AuthMW --> Services["server/services/*"]
+  Controllers --> Services
   Services --> Models["server/models/*"]
   Models --> DB[("MongoDB")]
   Services --> ErrMW["server/middleware/AppError + errorHandler"]
-  AuthMW -.->|"layer violation: middleware -> service"| Services
-  AuthMW -.->|"layer violation: middleware -> model"| Models
 ```
 
 ### Layer Responsibilities
 - **Frontend API and Hooks (`client/src/api/`, `client/src/hooks/`):** `apiRequest` attaches Bearer tokens from `localStorage` and normalizes API errors into `ApiError`. `useAuth` restores sessions via `/api/auth/me`, and `useDebounce` throttles duplicate-detection queries by 350ms.
 - **Frontend Pages and Components (`client/src/pages/`, `client/src/components/`, `client/src/styles/theme.css`):** Six route screens (`LoginPage`, `RegisterPage`, `RequestsListPage`, `CreateRequestPage`, `RequestDetailPage`, `DashboardPage`), `ProtectedRoute` role guards, `Layout`, `ThemeToggle` (pre-paint script + view-transition reveal), and CSS-masked SVG `Icon` components.
-- **Routes (`server/routes/`):** Define Express endpoints, attach `authenticate` / `requireRole`, declare `express-validator` chains, and bind controllers. `GET /api/requests/similar` is registered before `GET /api/requests/:id` to prevent route shadowing.
-- **Middleware (`server/middleware/`):** Cross-cutting JWT verification (`authenticate`), role enforcement (`requireRole`), validation error formatting (`validate`), domain error type (`AppError`), and central error/404 handlers (`errorHandler`, `notFoundHandler`).
+- **Routes (`server/routes/`):** Define Express endpoints, attach `authenticate`, `requireRole`, `createRateLimiter`, and `express-validator` chains, and bind controllers. `GET /api/requests/similar` is registered before `GET /api/requests/:id` to prevent route shadowing.
+- **Middleware (`server/middleware/`):** Cross-cutting JWT verification (`authenticate`), role enforcement (`requireRole`), auth rate limiting (`createRateLimiter`), validation error formatting (`validate`), domain error type (`AppError`), and central error/404 handlers (`errorHandler`, `notFoundHandler`). `authenticate` reads `getJwtSecret` from `server/config/env.js` and looks up active accounts via `findAuthUserById` in `server/services/auth.service.js`, keeping models encapsulated behind services.
 - **Controllers (`server/controllers/`):** Thin HTTP adapters extracting params/query/body and `req.user`, calling services, returning status codes (`200`, `201`), and forwarding errors via `next(error)`.
 - **Services (`server/services/`):** Enforce ownership, role field permissions, transition rules, atomic updates, duplicate search projections, and dashboard aggregations.
-- **Models and Config (`server/models/`, `server/config/`):** Mongoose schemas, indexes, serialization transforms, environment defaults (`env.js`), and DB lifecycle (`db.js`).
+- **Models and Config (`server/models/`, `server/config/`):** Mongoose schemas, indexes, serialization transforms, environment getters (`env.js`), and DB lifecycle (`db.js`). `server/server.js` fails fast if `MONGODB_URI` is missing.
 
-### Observed Layer Violations
-- `server/middleware/auth.js` imports `getJwtSecret` from `server/services/auth.service.js` while services import `AppError` from `server/middleware/AppError.js`, creating a bidirectional `middleware <-> services` dependency.
-- `server/middleware/auth.js` queries `User.findById` directly on `server/models/User.js` instead of calling a service helper.
-- `client/src/api/health.js` is unused dead code after `client/src/App.jsx` switched to React Router.
-
-Source: `server/app.js`, `server/routes/`, `server/middleware/`, `server/controllers/`, `server/services/`, `server/models/`, `client/src/App.jsx`, `client/src/api/`.
+Source: `server/app.js`, `server/server.js`, `server/config/env.js`, `server/routes/`, `server/middleware/`, `server/controllers/`, `server/services/`, `server/models/`, `client/src/App.jsx`, `client/src/api/`.
 
 ## 5. Data Model and Indexing Rationale
 
@@ -142,7 +138,8 @@ sequenceDiagram
   participant DB as MongoDB (Request)
 
   M->>A: PATCH /api/requests/:id/status + Bearer JWT
-  A->>DB: User.findById(payload.sub)
+  A->>S: findAuthUserById(payload.sub)
+  S->>DB: User.findById(userId)
   DB-->>A: user (role: manager)
   A->>V: req.user attached
   V->>C: params.id + body.status valid
@@ -177,24 +174,24 @@ Source: `server/routes/request.routes.js`, `server/controllers/request.controlle
 
 ### Authentication
 - Passwords are hashed with `bcryptjs` (`SALT_ROUNDS = 10`) on registration and verified with `bcrypt.compare` on login (`server/services/auth.service.js`). `passwordHash` has `select: false` and is stripped in `toJSON`, `toObject`, `sanitizeUser`, and populate field lists (`USER_PUBLIC_FIELDS = 'name email role'`).
-- JWTs encode `{ sub: user._id, role: user.role }`, signed with `JWT_SECRET` and expiring per `JWT_EXPIRES_IN` (default `7d`). `authenticate` verifies signature/expiry and checks that the user still exists in MongoDB.
+- JWTs encode `{ sub: user._id, role: user.role }`, signed with `JWT_SECRET` from `server/config/env.js` and expiring per `JWT_EXPIRES_IN` (default `7d`). `authenticate` verifies signature/expiry and confirms the user still exists via `findAuthUserById`.
 - The frontend stores JWTs in `localStorage` (`dwellops_token`) and sends `Authorization: Bearer <token>`.
 
 ### Authorization
 - **Route guards:** `POST /api/requests` requires `tenant`; `PATCH /api/requests/:id/status` and `GET /api/dashboard` require `manager` (`403 FORBIDDEN` otherwise).
 - **Ownership and field guards:** Tenants can list, view, edit, delete, and comment only on their own requests (`403` for another tenant's ticket). Tenants can edit/delete only while `Open` (`409`) and cannot modify `priority` or `assignedTo` (`403`). Managers can assign only to users with `role: 'manager'` or `null` (`400`).
 - **Duplicate-lookup privacy:** `findSimilarRequests` returns only `{ _id, title, status }` of `Open` requests to tenants, preventing disclosure of descriptions or creators. Managers receive full populated documents.
-- **HTTP hardening:** `helmet()`, CORS restricted to `CLIENT_ORIGIN`, and `express.json({ limit: '100kb' })` in `server/app.js`.
+- **HTTP hardening and rate limiting:** `helmet()`, CORS restricted to `CLIENT_ORIGIN`, `express.json({ limit: '100kb' })` in `server/app.js`, and an in-memory rate limiter (`20` requests per `15` minutes per IP, skipped in `NODE_ENV === 'test'`) on `POST /api/auth/login` and `POST /api/auth/register` (`server/middleware/rateLimit.js`).
 
 ### Input Validation
 - `express-validator` chains validate MongoIds, string length bounds, email format, password length (`>= 8`), enums (`category`, `priority`, `status`, `role`), pagination integers (`page >= 1`, `limit 1..50`), and similar query `q` (`3..100` chars). `validate` converts errors into `400 VALIDATION_ERROR`.
 
 ### Known Security Weaknesses
 - Storing JWTs in `localStorage` exposes tokens if an XSS vulnerability is introduced; there is no server-side token revocation list before expiry.
-- No rate limiting is configured on `/api/auth/login` or `/api/auth/register`.
+- In-memory rate limiting resets on server restart and does not share state across multiple API instances.
 - `POST /api/auth/register` accepts `role: 'manager'` from public callers (suitable for demo/assessment, not production multi-tenant deployment).
 
-Source: `server/app.js`, `server/middleware/auth.js`, `server/middleware/validate.js`, `server/services/auth.service.js`, `server/services/request.service.js`, `server/routes/auth.routes.js`, `server/routes/request.routes.js`, `client/src/api/client.js`, `client/src/components/ProtectedRoute.jsx`.
+Source: `server/app.js`, `server/config/env.js`, `server/middleware/auth.js`, `server/middleware/rateLimit.js`, `server/middleware/validate.js`, `server/services/auth.service.js`, `server/services/request.service.js`, `server/routes/auth.routes.js`, `server/routes/request.routes.js`, `client/src/api/client.js`, `client/src/components/ProtectedRoute.jsx`.
 
 ## 8. Error Handling Contract
 
@@ -220,9 +217,10 @@ All API errors pass through `errorHandler` (`server/middleware/errorHandler.js`)
 | Wrong role, non-owner access, tenant modifying priority/assignee | `403` | `FORBIDDEN` | `auth.js`, `request.service.js` |
 | Unknown route, missing user, or missing request | `404` | `NOT_FOUND` / `USER_NOT_FOUND` / `REQUEST_NOT_FOUND` | `errorHandler.js`, `auth.service.js`, `request.service.js` |
 | Duplicate email, disallowed transition, race loss, non-Open tenant edit/delete, Closed mutation | `409` | `EMAIL_EXISTS` / `INVALID_STATUS_TRANSITION` / `CONFLICT` / `REQUEST_NOT_OPEN` / `REQUEST_CLOSED` | `auth.service.js`, `request.service.js`, `errorHandler.js` |
-| Missing `JWT_SECRET` or unexpected server failure | `500` | `CONFIG_ERROR` / `INTERNAL_ERROR` | `auth.service.js`, `errorHandler.js` |
+| Too many auth attempts from one IP | `429` | `RATE_LIMITED` | `rateLimit.js` |
+| Missing `JWT_SECRET` or unexpected server failure | `500` | `CONFIG_ERROR` / `INTERNAL_ERROR` | `auth.js`, `auth.service.js`, `errorHandler.js` |
 
-Source: `server/middleware/AppError.js`, `server/middleware/errorHandler.js`, `server/middleware/validate.js`, `client/src/api/client.js`.
+Source: `server/middleware/AppError.js`, `server/middleware/errorHandler.js`, `server/middleware/rateLimit.js`, `server/middleware/validate.js`, `client/src/api/client.js`.
 
 ## 9. Concurrency and Consistency
 
@@ -243,13 +241,13 @@ flowchart TD
 
 Status updates use optimistic single-document concurrency control: `updateRequestStatus` reads `currentStatus`, checks `ALLOWED_TRANSITIONS[currentStatus]`, and issues `Request.findOneAndUpdate({ _id: requestId, status: currentStatus }, { $set: { status: nextStatus }, $push: { statusHistory: ... } }, { new: true })`. Because MongoDB executes single-document `findOneAndUpdate` atomically, two simultaneous updates from `Open` to `In Progress` always produce one `200` with a single history append and one `409 CONFLICT`.
 
-Non-status mutations (`updateRequest`, `addRequestComment`) use read-then-`save()`. Dashboard aggregation (`getDashboardStats`) computes `countsByStatus`, `oldestUnresolved`, and `averageResolutionTime` via `Promise.all` across three independent reads, so counts are point-in-time consistent per query rather than snapshot-isolated across all three.
+Non-status mutations (`updateRequest`, `addRequestComment`) use read-then-`save()`. Dashboard aggregation (`getDashboardStats`) computes `countsByStatus`, `oldestUnresolved`, and `averageResolutionTime` (restricted to `{ status: { $in: ['Resolved', 'Closed'] }, 'statusHistory.to': 'Resolved' }`) via `Promise.all` across three independent reads, so counts are point-in-time consistent per query rather than snapshot-isolated across all three.
 
 Source: `server/services/request.service.js`, `server/services/dashboard.service.js`, `server/tests/workflow.test.js`.
 
 ## 10. Testing Strategy and Suite Proof Matrix
 
-Backend tests run with Jest (`NODE_OPTIONS=--experimental-vm-modules jest`), Supertest against the exported Express `app` (`server/app.js`), and an isolated `mongodb-memory-server` instance managed by `server/tests/setupDb.js` (collections cleared after each test). Command: `cd server && npm test`.
+Backend tests run with Jest (`NODE_OPTIONS=--experimental-vm-modules jest`), Supertest against the exported Express `app` (`server/app.js`), and an isolated `mongodb-memory-server` instance managed by `server/tests/setupDb.js` (collections cleared after each test). Command: `cd server && npm test -- --coverage`.
 
 | Suite File | Test Count | What It Proves |
 |------------|------------|----------------|
@@ -258,9 +256,13 @@ Backend tests run with Jest (`NODE_OPTIONS=--experimental-vm-modules jest`), Sup
 | `server/tests/requests.test.js` | 14 | Tenant create writes `Open` + initial `statusHistory`; invalid payload 400; manager create 403; tenant list isolation; manager filter + pagination; cross-tenant get/edit/delete 403; tenant priority edit 403; non-Open tenant edit/delete 409; manager priority update 200; Closed edit 409; manager hard delete 200 |
 | `server/tests/workflow.test.js` | 6 | Full transition chain including reopen (`Resolved -> In Progress`) and recorded `statusHistory`; disallowed transitions return 409 without mutating DB; tenant status call 403; simultaneous `Promise.all` status race yields `[200, 409]` and 2 history entries; manager-only assignment (manager 200, tenant 400, unassign 200); comments 201/403/409 on Closed |
 | `server/tests/similar.test.js` | 3 | Missing/short `q` returns 400; only `Open` requests match; tenant receives strictly `{ _id, title, status }` (no `description` or `createdBy`); manager receives full populated documents |
-| `server/tests/dashboard.test.js` | 2 | Tenant calling `/api/dashboard` gets 403; manager receives accurate `countsByStatus`, 5 `oldestUnresolved` ordered by age (`ageHours`), and `averageResolutionHours: 4` matching a hand-calculated `(2h + 6h) / 2` from seeded `statusHistory` |
+| `server/tests/dashboard.test.js` | 3 | Tenant calling `/api/dashboard` gets 403; manager receives accurate `countsByStatus`, 5 `oldestUnresolved` ordered by age (`ageHours`), and `averageResolutionHours: 4` matching `(2h + 6h) / 2` from seeded `statusHistory`; reopened tickets currently `In Progress` are excluded from `averageResolutionTime` |
 
-Frontend verification is currently limited to `cd client && npm run lint` and `cd client && npm run build`; there are no automated React component or E2E tests.
+Measured Jest coverage (6 suites, 40/40 tests passing):
+- `server/services`: **91.89% statements, 81.25% branches, 100% functions, 93.00% lines** (`dashboard.service.js`: 100%, `request.service.js`: 91.08% stmts / 92.70% lines, `auth.service.js`: 90.62%).
+- All backend files: **86.11% statements, 65.17% branches, 94.91% functions, 87.42% lines**.
+
+Frontend verification runs `cd client && npm run lint` and `cd client && npm run build`; there are no automated React component or E2E tests.
 
 Source: `server/package.json`, `server/jest.config.js`, `server/tests/setupDb.js`, `server/tests/*.test.js`, `client/package.json`.
 
@@ -268,16 +270,16 @@ Source: `server/package.json`, `server/jest.config.js`, `server/tests/setupDb.js
 
 | Decision | Alternatives Considered | Reason | Tradeoff |
 |----------|-------------------------|--------|----------|
-| Layered backend (`routes -> controllers -> services -> models`) in `server/` | Fat Express route handlers mixing HTTP, validation, and DB calls | Required by `Instructions.md`; separates HTTP transport from business logic and keeps `server/app.js` testable without binding a port (`inferred`) | More files and boilerplate per endpoint |
-| Atomic `findOneAndUpdate({ _id, status: currentStatus })` (`server/services/request.service.js`) | Read-modify-save (`doc.save()`) or multi-document transactions | Required by `Context.md` Rule 8 so concurrent updates yield one `200` and one `409` without duplicate history | Client must refresh/retry on `409`; atomicity is scoped to one document |
-| Embedded `comments[]` and `statusHistory[]` in `Request` (`server/models/Request.js`) | Separate `Comment` and `StatusHistory` collections | Keeps detail reads and dashboard `statusHistory` aggregations on a single collection (`inferred`) | Unbounded growth would approach MongoDB's 16 MB document limit (`inferred`) |
-| MongoDB `$text` index + role-based projection (`Request.js`, `request.service.js`) | Regex scans or external search engine (Elasticsearch / Atlas Search) | Required by `Context.md`; avoids extra infrastructure while scrubbing tenant matches to `{ _id, title, status }` | Requires synced index (`Request.syncIndexes()`) and lacks fuzzy typo matching (`inferred`) |
-| JWT in `localStorage` + `Authorization: Bearer` (`client/src/api/client.js`) | `httpOnly` cookies or server-side sessions | Stateless auth across Vite proxy without CSRF token plumbing (`inferred`) | Accessible to scripts if XSS occurs; no server-side revocation before expiry (`inferred`) |
-| `express-validator` chains normalized into `AppError` (`validate.js`, `errorHandler.js`) | Zod schemas or Mongoose-only validation | Permitted by `Instructions.md`; rejects bad input before DB queries with uniform JSON error format | Length and enum rules are duplicated between route validators and Mongoose schemas (`inferred`) |
-| Plain CSS custom properties + CSS-masked SVG icons (`theme.css`, `Icon.jsx`) | Component libraries (MUI/Chakra/shadcn) and icon npm packages | Keeps dependencies minimal (`Instructions.md`) and supports light/dark `data-theme` switching via `currentColor` | Styling and accessibility states must be maintained manually (`inferred`) |
+| Layered backend (`routes -> controllers -> services -> models`) in `server/` | Fat Express route handlers mixing HTTP, validation, and DB calls | Separates HTTP transport from business logic and keeps `server/app.js` testable without binding a fixed port | More files and boilerplate per endpoint |
+| Atomic `findOneAndUpdate({ _id, status: currentStatus })` (`server/services/request.service.js`) | Read-modify-save (`doc.save()`) or multi-document transactions | Ensures concurrent updates yield one `200` and one `409` without duplicate history entries | Client must refresh/retry on `409`; atomicity is scoped to one document |
+| Embedded `comments[]` and `statusHistory[]` in `Request` (`server/models/Request.js`) | Separate `Comment` and `StatusHistory` collections | Keeps detail reads and dashboard `statusHistory` aggregations on a single collection | Unbounded growth would approach MongoDB's 16 MB document limit |
+| MongoDB `$text` index + role-based projection (`Request.js`, `request.service.js`) | Regex scans or external search engine (Elasticsearch / Atlas Search) | Avoids extra infrastructure while scrubbing tenant matches to `{ _id, title, status }` | Requires synced index (`Request.syncIndexes()`) and lacks fuzzy typo matching |
+| JWT in `localStorage` + `Authorization: Bearer` (`client/src/api/client.js`) | `httpOnly` cookies or server-side sessions | Stateless auth across Vite proxy without CSRF token plumbing | Accessible to scripts if XSS occurs; no server-side revocation before expiry |
+| `express-validator` chains normalized into `AppError` (`validate.js`, `errorHandler.js`) | Zod schemas or Mongoose-only validation | Rejects bad input before DB queries with uniform JSON error format | Length and enum rules are duplicated between route validators and Mongoose schemas |
+| Plain CSS custom properties + CSS-masked SVG icons (`theme.css`, `Icon.jsx`) | Component libraries (MUI/Chakra/shadcn) and icon npm packages | Keeps frontend dependencies minimal and supports light/dark `data-theme` switching via `currentColor` | Styling and accessibility states must be maintained manually |
 | Default API port `5001` (`server/config/env.js`, `client/vite.config.js`) | Default port `5000` | Avoids collision with macOS AirPlay Receiver on port `5000` (which returns `403`) | Must remain aligned between `server/.env` and `client/vite.config.js` |
 
-Source: `docs/_narrative.md`, `server/services/request.service.js`, `server/models/Request.js`, `server/middleware/validate.js`, `server/config/env.js`, `client/src/api/client.js`, `client/src/styles/theme.css`.
+Source: `server/services/request.service.js`, `server/models/Request.js`, `server/middleware/validate.js`, `server/config/env.js`, `client/src/api/client.js`, `client/src/styles/theme.css`.
 
 ## 12. Known Limitations and Future Work
 
@@ -286,17 +288,15 @@ Source: `docs/_narrative.md`, `server/services/request.service.js`, `server/mode
 
 ### Current Code and Operational Gaps
 - **Manager assignment UI:** `client/src/pages/RequestDetailPage.jsx` supports only "Assign to me" and "Unassign" because no API endpoint lists all managers for a picker; assigning another manager works via `PATCH /api/requests/:id` directly.
-- **Reopened ticket metric edge case:** `server/services/dashboard.service.js` matches `'statusHistory.to': 'Resolved'` and uses the last `Resolved` timestamp, so a ticket reopened (`Resolved -> In Progress`) and not yet re-resolved still contributes its prior resolution duration.
-- **Startup without `MONGODB_URI`:** `server/server.js` warns and starts listening when `MONGODB_URI` is empty instead of failing fast.
-- **Auth hardening:** Add rate limiting on `/api/auth/*`, restrict manager self-registration in production, and consider `httpOnly` cookie tokens.
-- **Cleanups:** Remove unused `client/src/api/health.js`, leftover `.gitkeep` files, and the `middleware/auth.js -> services/auth.service.js` / `models/User.js` layer shortcuts; add frontend component/E2E tests and record Jest `--coverage` output.
+- **Auth production hardening:** Replace `localStorage` JWTs with `httpOnly` cookies or add a revocation store, move rate limiting to Redis for multi-instance deployments, and restrict manager self-registration in production.
+- **Frontend testing:** Add automated React component and end-to-end tests beyond ESLint and Vite production builds.
 
-Source: `Context.md`, `README.md`, `server/server.js`, `server/services/dashboard.service.js`, `server/middleware/auth.js`, `client/src/pages/RequestDetailPage.jsx`, `client/src/api/health.js`.
+Source: `README.md`, `server/middleware/rateLimit.js`, `server/routes/auth.routes.js`, `client/src/pages/RequestDetailPage.jsx`, `client/package.json`.
 
 ## 13. Requirement to Implementation to Test Traceability
 
-| Requirement (`Context.md`) | Code Location | Test Coverage |
-|----------------------------|---------------|---------------|
+| Requirement | Code Location | Test Coverage |
+|-------------|---------------|---------------|
 | User registration, login, `/me`, JWT expiry, omit `passwordHash` | `server/models/User.js`, `server/services/auth.service.js`, `server/routes/auth.routes.js` | `server/tests/auth.test.js` |
 | Duplicate email returns `409`; wrong password/no token returns `401`; wrong role returns `403` | `server/services/auth.service.js`, `server/middleware/auth.js` | `server/tests/auth.test.js` |
 | Valid request created as `Open` with initial `statusHistory: [{ from: null, to: 'Open' }]` | `server/models/Request.js`, `server/services/request.service.js` (`createRequest`) | `server/tests/requests.test.js` |
@@ -307,7 +307,7 @@ Source: `Context.md`, `README.md`, `server/server.js`, `server/services/dashboar
 | Simultaneous status updates handled atomically: one `200`, one `409` | `server/services/request.service.js` (`findOneAndUpdate` on `{ _id, status: currentStatus }`) | `server/tests/workflow.test.js` |
 | `Closed` requests are read-only, including comments (`409`) | `server/services/request.service.js` (`updateRequest`, `updateRequestStatus`, `addRequestComment`) | `server/tests/requests.test.js`, `server/tests/workflow.test.js` |
 | Similar lookup (`GET /api/requests/similar?q=`) matches `Open` only; tenants see only `_id`, `title`, `status`; managers see full docs | `server/models/Request.js` (text index), `server/routes/request.routes.js`, `server/services/request.service.js` (`findSimilarRequests`) | `server/tests/similar.test.js` |
-| Manager dashboard (`GET /api/dashboard`) returns status counts, 5 oldest unresolved with age, and hand-verified avg Open-to-Resolved time; tenant gets `403` | `server/routes/dashboard.routes.js`, `server/services/dashboard.service.js` (`getDashboardStats`) | `server/tests/dashboard.test.js` |
-| Frontend screens (login/register, filtered list, debounced similar create form, detail timeline/comments, manager dashboard) | `client/src/pages/*.jsx`, `client/src/components/ProtectedRoute.jsx`, `client/src/hooks/useDebounce.js` | Unverified by automated tests (verified via `eslint` + `vite build`) |
+| Manager dashboard (`GET /api/dashboard`) returns status counts, 5 oldest unresolved with age, and hand-verified avg Open-to-Resolved time excluding reopened tickets; tenant gets `403` | `server/routes/dashboard.routes.js`, `server/services/dashboard.service.js` (`getDashboardStats`) | `server/tests/dashboard.test.js` |
+| Frontend screens (login/register, filtered list, debounced similar create form, detail timeline/comments, manager dashboard) | `client/src/pages/*.jsx`, `client/src/components/ProtectedRoute.jsx`, `client/src/hooks/useDebounce.js` | Verified via `eslint`, `vite build`, and live browser screenshot captures (`docs/assets/`) |
 
-Source: `Context.md`, `server/models/`, `server/routes/`, `server/services/`, `server/middleware/`, `server/tests/`, `client/src/`.
+Source: `server/models/`, `server/routes/`, `server/services/`, `server/middleware/`, `server/tests/`, `client/src/`, `docs/assets/`.
