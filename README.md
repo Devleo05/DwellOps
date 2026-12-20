@@ -73,3 +73,8 @@ cd client && npm run lint
 | POST | `/api/auth/register` | Public | Register tenant or manager account |
 | POST | `/api/auth/login` | Public | Authenticate and receive JWT |
 | GET | `/api/auth/me` | Authenticated | Get current authenticated user |
+| GET | `/api/requests` | Authenticated | List requests (filters + pagination) |
+| POST | `/api/requests` | Tenant | Create a new maintenance request |
+| GET | `/api/requests/:id` | Owner / Manager | Fetch a single request |
+| PATCH | `/api/requests/:id` | Owner (Open) / Manager | Update request details or priority |
+| DELETE | `/api/requests/:id` | Owner (Open) / Manager | Hard-delete a request |
