@@ -11,4 +11,12 @@ const env = {
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 };
 
+export function getJwtSecret() {
+  return process.env.JWT_SECRET || env.jwtSecret;
+}
+
+export function getJwtExpiresIn() {
+  return process.env.JWT_EXPIRES_IN || env.jwtExpiresIn || '7d';
+}
+
 export default env;

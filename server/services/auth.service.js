@@ -1,21 +1,17 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import env from '../config/env.js';
+import { getJwtExpiresIn, getJwtSecret } from '../config/env.js';
 import User from '../models/User.js';
 import AppError from '../middleware/AppError.js';
 
 const SALT_ROUNDS = 10;
 
-export function getJwtSecret() {
-  const secret = process.env.JWT_SECRET || env.jwtSecret;
+function requireJwtSecret() {
+  const secret = getJwtSecret();
   if (!secret) {
     throw new AppError(500, 'CONFIG_ERROR', 'JWT_SECRET is not configured');
   }
   return secret;
-}
-
-function getJwtExpiresIn() {
-  return process.env.JWT_EXPIRES_IN || env.jwtExpiresIn || '7d';
 }
 
 function signToken(user) {
@@ -24,7 +20,7 @@ function signToken(user) {
       sub: user._id.toString(),
       role: user.role,
     },
-    getJwtSecret(),
+    requireJwtSecret(),
     { expiresIn: getJwtExpiresIn() }
   );
 }
@@ -95,4 +91,17 @@ export async function getCurrentUser(userId) {
     throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
   }
   return sanitizeUser(user);
+}
+
+export async function findAuthUserById(userId) {
+  const user = await User.findById(userId).select('name email role').lean();
+  if (!user) {
+    return null;
+  }
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
 }
