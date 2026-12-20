@@ -139,4 +139,49 @@ describe('GET /api/dashboard (Manager Aggregation)', () => {
       resolvedCount: 2,
     });
   });
+
+  it('excludes reopened tickets that are currently In Progress from averageResolutionTime', async () => {
+    const now = Date.now();
+    const ago = (hours) => new Date(now - hours * HOUR_MS);
+
+    // 1 resolved ticket: 2h turnaround
+    await Request.create({
+      title: 'Resolved electrical switch',
+      description: 'Wall switch repaired and confirmed working.',
+      category: 'electrical',
+      status: 'Resolved',
+      createdBy: tenant.user._id,
+      statusHistory: [
+        { from: null, to: 'Open', changedBy: tenant.user._id, at: ago(10) },
+        { from: 'Open', to: 'In Progress', changedBy: manager.user._id, at: ago(9) },
+        { from: 'In Progress', to: 'Resolved', changedBy: manager.user._id, at: ago(8) },
+      ],
+    });
+
+    // 1 reopened ticket (was resolved in 10h, then reopened to In Progress)
+    await Request.create({
+      title: 'Reopened plumbing leak',
+      description: 'Leak returned after initial repair.',
+      category: 'plumbing',
+      status: 'In Progress',
+      createdBy: tenant.user._id,
+      statusHistory: [
+        { from: null, to: 'Open', changedBy: tenant.user._id, at: ago(20) },
+        { from: 'Open', to: 'In Progress', changedBy: manager.user._id, at: ago(18) },
+        { from: 'In Progress', to: 'Resolved', changedBy: manager.user._id, at: ago(10) },
+        { from: 'Resolved', to: 'In Progress', changedBy: manager.user._id, at: ago(5) },
+      ],
+    });
+
+    const res = await request(app)
+      .get('/api/dashboard')
+      .set('Authorization', `Bearer ${manager.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.averageResolutionTime).toEqual({
+      averageResolutionMs: 2 * HOUR_MS,
+      averageResolutionHours: 2,
+      resolvedCount: 1,
+    });
+  });
 });

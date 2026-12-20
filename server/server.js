@@ -4,12 +4,12 @@ import { connectDB } from './config/db.js';
 
 async function startServer() {
   try {
-    if (env.mongodbUri) {
-      await connectDB(env.mongodbUri);
-      console.log('Connected to MongoDB');
-    } else {
-      console.warn('MONGODB_URI is not set; starting without DB connection');
+    if (!env.mongodbUri) {
+      throw new Error('MONGODB_URI is required to start the DwellOps API');
     }
+
+    await connectDB(env.mongodbUri);
+    console.log('Connected to MongoDB');
 
     app.listen(env.port, () => {
       console.log(`DwellOps API listening on port ${env.port}`);

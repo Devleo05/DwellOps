@@ -23,6 +23,7 @@ export async function getDashboardStats() {
       Request.aggregate([
         {
           $match: {
+            status: { $in: ['Resolved', 'Closed'] },
             'statusHistory.to': 'Resolved',
           },
         },

@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
+import { getJwtSecret } from '../config/env.js';
+import { findAuthUserById } from '../services/auth.service.js';
 import AppError from './AppError.js';
-import { getJwtSecret } from '../services/auth.service.js';
 
 export async function authenticate(req, _res, next) {
   try {
@@ -15,9 +15,14 @@ export async function authenticate(req, _res, next) {
       throw new AppError(401, 'UNAUTHORIZED', 'Authentication token required');
     }
 
+    const secret = getJwtSecret();
+    if (!secret) {
+      throw new AppError(500, 'CONFIG_ERROR', 'JWT_SECRET is not configured');
+    }
+
     let payload;
     try {
-      payload = jwt.verify(token, getJwtSecret());
+      payload = jwt.verify(token, secret);
     } catch {
       throw new AppError(
         401,
@@ -26,17 +31,12 @@ export async function authenticate(req, _res, next) {
       );
     }
 
-    const user = await User.findById(payload.sub);
+    const user = await findAuthUserById(payload.sub);
     if (!user) {
       throw new AppError(401, 'UNAUTHORIZED', 'User account no longer exists');
     }
 
-    req.user = {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    };
+    req.user = user;
 
     next();
   } catch (error) {
