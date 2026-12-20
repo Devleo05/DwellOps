@@ -286,6 +286,33 @@ export async function addRequestComment(requestId, text, user) {
   return { request: populated, comment: latestComment };
 }
 
+export async function findSimilarRequests(searchQuery, user) {
+  const trimmed = searchQuery.trim();
+  const filter = {
+    status: 'Open',
+    $text: { $search: trimmed },
+  };
+
+  if (user.role === 'tenant') {
+    const matches = await Request.find(filter, {
+      title: 1,
+      status: 1,
+      score: { $meta: 'textScore' },
+    })
+      .sort({ score: { $meta: 'textScore' } })
+      .limit(5)
+      .lean();
+
+    return matches.map(({ _id, title, status }) => ({ _id, title, status }));
+  }
+
+  return populateRequest(
+    Request.find(filter, { score: { $meta: 'textScore' } })
+      .sort({ score: { $meta: 'textScore' } })
+      .limit(5)
+  );
+}
+
 export async function deleteRequest(requestId, user) {
   const requestDoc = await Request.findById(requestId);
   if (!requestDoc) {
