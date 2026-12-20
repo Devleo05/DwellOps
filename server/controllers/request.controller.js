@@ -2,6 +2,7 @@ import {
   addRequestComment,
   createRequest,
   deleteRequest,
+  findSimilarRequests,
   getRequestById,
   listRequests,
   updateRequest,
@@ -74,6 +75,15 @@ export async function addComment(req, res, next) {
       req.user
     );
     res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function similar(req, res, next) {
+  try {
+    const requests = await findSimilarRequests(req.query.q, req.user);
+    res.status(200).json({ requests });
   } catch (error) {
     next(error);
   }

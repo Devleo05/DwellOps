@@ -120,6 +120,7 @@ const requestSchema = new mongoose.Schema(
   }
 );
 
+requestSchema.index({ title: 'text', description: 'text' });
 requestSchema.index({ status: 1 });
 requestSchema.index({ createdBy: 1 });
 

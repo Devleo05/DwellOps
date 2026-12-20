@@ -6,6 +6,7 @@ import {
   getById,
   list,
   remove,
+  similar,
   update,
   updateStatus,
 } from '../controllers/request.controller.js';
@@ -108,6 +109,13 @@ const listRequestValidation = [
     .withMessage('Limit must be between 1 and 50'),
 ];
 
+const similarRequestValidation = [
+  query('q')
+    .trim()
+    .isLength({ min: 3, max: 100 })
+    .withMessage('Search query q must be between 3 and 100 characters'),
+];
+
 router.use(authenticate);
 
 router.get('/', listRequestValidation, validate, list);
@@ -118,6 +126,7 @@ router.post(
   validate,
   create
 );
+router.get('/similar', similarRequestValidation, validate, similar);
 router.get('/:id', idParamValidation, validate, getById);
 router.patch('/:id', updateRequestValidation, validate, update);
 router.patch(
