@@ -2,10 +2,15 @@ import { Router } from 'express';
 import { body } from 'express-validator';
 import { login, me, register } from '../controllers/auth.controller.js';
 import { authenticate } from '../middleware/auth.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
 import { USER_ROLES } from '../models/User.js';
 
 const router = Router();
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+});
 
 const registerValidation = [
   body('name')
@@ -35,8 +40,8 @@ const loginValidation = [
   body('password').notEmpty().withMessage('Password is required'),
 ];
 
-router.post('/register', registerValidation, validate, register);
-router.post('/login', loginValidation, validate, login);
+router.post('/register', authLimiter, registerValidation, validate, register);
+router.post('/login', authLimiter, loginValidation, validate, login);
 router.get('/me', authenticate, me);
 
 export default router;
