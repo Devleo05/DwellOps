@@ -1,95 +1,85 @@
 # DwellOps
 
-Maintenance request tracker for small residential buildings. Tenants report
-issues without duplicating existing open tickets, and building managers triage,
-assign, track status history, and measure turnaround time from one dashboard.
+DwellOps is a MERN maintenance request tracker for tenants and managers in small residential buildings. Tenants submit and track repair tickets with live duplicate alerts, while managers triage, assign, enforce status transitions, and measure resolution turnaround.
 
-*Built as a full-stack MERN technical assessment for FriggaClouds.*
+![DwellOps Manager Dashboard showing status counts, average resolution hours, and oldest unresolved requests](docs/assets/06-manager-dashboard.png)
 
-## Key Highlights
+[Problem](#problem) | [Solution](#solution) | [Quick start](#quick-start) | [Architecture](#architecture) | [Testing](#testing) | [Limitations](#known-limitations)
 
-| Capability | Approach | Source |
-|------------|----------|--------|
-| Role-based Auth | JWT + bcrypt (`tenant`, `manager`), route & role guards | [auth.js](server/middleware/auth.js), [useAuth.jsx](client/src/hooks/useAuth.jsx) |
-| Atomic Workflow | `findOneAndUpdate` on expected status (`409` on race) + audit history | [request.service.js](server/services/request.service.js) |
-| Duplicate Detection | MongoDB text index on `(title, description)`, Open-only, role-scoped fields | [Request.js](server/models/Request.js), [CreateRequestPage.jsx](client/src/pages/CreateRequestPage.jsx) |
-| Manager Dashboard | MongoDB aggregation: status counts, 5 oldest unresolved, avg Open->Resolved | [dashboard.service.js](server/services/dashboard.service.js), [DashboardPage.jsx](client/src/pages/DashboardPage.jsx) |
-| Consistent Errors | Central `AppError` + Express error middleware (`{ error: { code, message, details } }`) | [errorHandler.js](server/middleware/errorHandler.js) |
+## Problem
 
-## Tech Stack & Architecture
+Small residential buildings often track repairs over phone and chat, causing lost tickets with no audit trail, no tenant visibility into progress, duplicate reports for shared issues, and no manager view of backlog age or turnaround time. Ad hoc channels fail because they lack enforced state transitions, role isolation, and queryable history.
 
-- **Frontend:** React 19 (Vite), React Router (`client/src/{api,components,pages,hooks}`)
-- **Backend:** Node.js 18+ (ESM), Express.js, Mongoose (`server/{config,models,routes,controllers,services,middleware}`)
-- **Database:** MongoDB 7+ (text + status + createdBy indexes, aggregation pipeline)
-- **Testing & Quality:** Jest, Supertest, `mongodb-memory-server`, ESLint
+## Solution
 
-## Quick Start
+DwellOps replaces informal tracking with a layered Express/MongoDB API and a role-aware React SPA. It enforces tenant/manager access boundaries, atomic non-skipping status transitions with history, MongoDB text-indexed duplicate lookup across open tickets, and a manager dashboard aggregation pipeline.
 
-### Prerequisites
-- Node.js 18+
-- MongoDB running locally on `127.0.0.1:27017` (or a MongoDB Atlas URI)
+## Features and Guarantees
 
-### 1. Configure & Seed Backend
-```bash
-cd server
-cp .env.example .env
-npm install
-npm run seed
-npm run dev
+| Capability | How it works | Source |
+|------------|--------------|--------|
+| Role-based auth | `bcryptjs` hashes, expiring JWTs, `authenticate` and `requireRole` guards | [auth.js](server/middleware/auth.js) |
+| Tenant isolation | Tenants list, view, edit, and delete only own `Open` tickets (`403`/`409`) | [request.service.js](server/services/request.service.js) |
+| Atomic workflow | `findOneAndUpdate` on expected status (`409` on race), `Closed` read-only | [request.service.js](server/services/request.service.js) |
+| Duplicate detection | `$text` index on `(title, description)`, `Open` only, tenant field scrubbing | [Request.js](server/models/Request.js) |
+| Manager dashboard | Aggregation: status counts, 5 oldest unresolved, avg Open-to-Resolved hours | [dashboard.service.js](server/services/dashboard.service.js) |
+| Uniform errors | Central `AppError` and `errorHandler` returning `{ error: { code, message, details } }` | [errorHandler.js](server/middleware/errorHandler.js) |
+
+## Architecture
+
+The React Vite client (`client/`) proxies `/api` requests with Bearer JWT headers to the Express API (`server/`), which follows `routes -> controllers -> services -> models` over MongoDB. Detailed layer diagrams, sequence/state machines, security tradeoffs, and test traceability are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+  Tenant["Tenant Browser"] --> Client["React SPA (Vite)"]
+  Manager["Manager Browser"] --> Client
+  Client -->|"HTTPS fonts"| Fonts["Google Fonts"]
+  Client -->|"/api JSON + Bearer JWT"| API["Express REST API"]
+  API -->|"Mongoose"| DB[("MongoDB")]
 ```
 
-### 2. Run Frontend
-```bash
-cd client
-cp .env.example .env
-npm install
-npm run dev
-```
+## Quick start
 
-Open `http://localhost:5173`. The Vite dev server proxies `/api` to `http://localhost:5001`.
-
-### Seeded Demo Accounts (password: `password123`)
-
-| Role | Email |
-|------|-------|
-| Tenant | `alice@dwellops.dev`, `bob@dwellops.dev` |
-| Manager | `priya@dwellops.dev`, `david@dwellops.dev` |
-
-## Workflows & Screens
-
-- **Login / Register:** Inline + server validation, JWT persistence across refresh, role-based redirects.
-- **Request List:** Filter by `status`, `priority`, `category` with pagination; tenants see only their own requests.
-- **Create Request (Tenant):** Live debounced **Similar Open Requests** panel alerts tenants to existing open issues without leaking other tenants' descriptions or identities.
-- **Request Detail:** Chronological `statusHistory` timeline, comments (read-only once `Closed`), tenant edit/delete while `Open`, and manager controls (transition status, priority, assign/unassign).
-- **Manager Dashboard:** Status count cards, average Open-to-Resolved hours, and 5 oldest unresolved requests with age.
-
-## API Overview
-
-| Method | Path | Access | Description |
-|--------|------|--------|-------------|
-| GET | `/api/health` | Public | Health check |
-| POST | `/api/auth/register` | Public | Register `tenant` or `manager` |
-| POST | `/api/auth/login` | Public | Login and issue JWT |
-| GET | `/api/auth/me` | Authenticated | Current user profile |
-| GET | `/api/requests` | Authenticated | Filtered, paginated list |
-| POST | `/api/requests` | Tenant | Create `Open` request |
-| GET | `/api/requests/similar?q=` | Authenticated | Similar `Open` requests |
-| GET / PATCH / DELETE | `/api/requests/:id` | Owner / Manager | Read, update, or hard-delete |
-| PATCH | `/api/requests/:id/status` | Manager | Atomic status transition |
-| POST | `/api/requests/:id/comments` | Owner / Manager | Add comment (blocked if `Closed`) |
-| GET | `/api/dashboard` | Manager | Backlog counts, oldest 5, avg resolution |
-
-## Testing & Verification
+Prerequisites: Node.js 18+ and MongoDB running on `127.0.0.1:27017` (or a MongoDB Atlas URI in `server/.env`).
 
 ```bash
-cd server && npm test && npm run lint
-cd client && npm run lint && npm run build
+cd server && cp .env.example .env && npm install && npm run seed && npm run dev
+cd client && cp .env.example .env && npm install && npm run dev
 ```
 
-- **Backend suite:** 6 test files, **39/39 tests passing** (`health`, `auth`, `requests`, `workflow` including concurrent race `200`/`409`, `similar` tenant field-exposure checks, and `dashboard` hand-verified aggregation average).
+Expected output: server logs `Connected to MongoDB` and `DwellOps API listening on port 5001`; `npm run seed` logs `Seeded 4 users and 7 maintenance requests.`; client serves `http://localhost:5173`.
+Demo accounts (`password123`): tenant `alice@dwellops.dev` or `bob@dwellops.dev`; manager `priya@dwellops.dev` or `david@dwellops.dev`.
 
-## Known Limitations (Out of Scope)
+## Testing
 
-- No email/push notifications or real-time WebSocket updates
-- No photo/file uploads, password reset flow, or SLA timers
-- Single-building scope, hard deletes (no soft-delete archive), and no CSV/PDF exports
+```bash
+cd server && npm test
+```
+
+Measured result: 6 test suites passed, 39 tests passed (`health`, `auth`, `requests`, `workflow`, `similar`, `dashboard`) using Jest, Supertest, and `mongodb-memory-server`.
+
+## Screenshots
+
+Capture instructions are in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) (images pending manual capture into `docs/assets/`).
+
+![Login screen with email, password, and demo credentials](docs/assets/01-login.png)
+![Register screen with name, email, password, and tenant or manager role selector](docs/assets/02-register.png)
+![Request list with active status filter, badges, and pagination controls](docs/assets/03-requests-list.png)
+![Create request form displaying description validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
+![Request detail view showing manager controls, comments, and chronological status timeline](docs/assets/05-request-detail.png)
+![Manager dashboard showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
+
+## Known limitations
+
+- No email/push notifications, real-time WebSockets, file uploads, password reset, SLA timers, multi-building support, soft deletes, or CSV/PDF exports.
+- Manager UI supports self-assignment and unassignment only (assigning another manager requires the API directly).
+- JWTs are stored in `localStorage` without a server-side revocation list or auth endpoint rate limiting.
+- No automated frontend unit or E2E test suite (verified via `cd client && npm run lint && npm run build`).
+- Reopened tickets not yet re-resolved still match `statusHistory.to: 'Resolved'` in dashboard averages.
+
+## AI usage disclosure
+
+<!-- Replace with 3 to 5 verified AI/Code0 entries from your session log -->
+| Task | Tool / Assistance | Independent Verification | Outcome |
+|------|-------------------|--------------------------|---------|
+| _Add task_ | _How AI assisted_ | _Tests/checks you ran_ | _Final result_ |
