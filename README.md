@@ -75,11 +75,13 @@ cd client && npm run lint
 | GET | `/api/auth/me` | Authenticated | Get current authenticated user |
 | GET | `/api/requests` | Authenticated | List requests (filters + pagination) |
 | POST | `/api/requests` | Tenant | Create a new maintenance request |
+| GET | `/api/requests/similar?q=` | Authenticated | Find similar Open requests (text index) |
 | GET | `/api/requests/:id` | Owner / Manager | Fetch a single request |
 | PATCH | `/api/requests/:id` | Owner (Open) / Manager | Update details, priority, or assignment |
 | PATCH | `/api/requests/:id/status` | Manager | Atomic status transition + history |
 | POST | `/api/requests/:id/comments` | Owner / Manager | Add comment (blocked when Closed) |
 | DELETE | `/api/requests/:id` | Owner (Open) / Manager | Hard-delete a request |
+| GET | `/api/dashboard` | Manager | Status counts, 5 oldest unresolved, avg resolution time |
 
 ## Status Workflow
 `Open -> In Progress -> Resolved -> Closed` (reopen allowed via `Resolved -> In Progress`). Transitions use atomic `findOneAndUpdate` on the expected current status (`409` on race); `Closed` requests are read-only.
