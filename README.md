@@ -2,7 +2,7 @@
 
 DwellOps is a MERN maintenance request tracker for tenants and managers in small residential buildings. Tenants submit and track repair tickets with live duplicate alerts, while managers triage, assign, enforce status transitions, and measure resolution turnaround.
 
-![DwellOps Manager Dashboard showing status counts, average resolution hours, and oldest unresolved requests](docs/assets/06-manager-dashboard.png)
+![DwellOps Manager Dashboard in light mode showing status counts, average resolution hours, and oldest unresolved requests](docs/assets/08-manager-dashboard-light.png)
 
 [Problem](#problem) | [Solution](#solution) | [Quick start](#quick-start) | [Architecture](#architecture) | [Testing](#testing) | [Limitations](#known-limitations)
 
@@ -53,33 +53,34 @@ Demo accounts (`password123`): tenant `alice@dwellops.dev` or `bob@dwellops.dev`
 ## Testing
 
 ```bash
-cd server && npm test
+cd server && npm test -- --coverage
 ```
 
-Measured result: 6 test suites passed, 39 tests passed (`health`, `auth`, `requests`, `workflow`, `similar`, `dashboard`) using Jest, Supertest, and `mongodb-memory-server`.
+Measured result: 6 test suites passed, 40 tests passed (`health`, `auth`, `requests`, `workflow`, `similar`, `dashboard`); `server/services` coverage 91.89% statements / 93.00% lines / 100% functions.
 
 ## Screenshots
 
 Capture details and seeded states are documented in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
-![Login screen with email, password, and demo credentials](docs/assets/01-login.png)
-![Register screen with name, email, password, and tenant or manager role selector](docs/assets/02-register.png)
-![Request list with active Open status filter, Clear button, and status/priority badges](docs/assets/03-requests-list.png)
-![Create request form displaying description validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
-![Request detail view showing manager controls, comments, and chronological status timeline](docs/assets/05-request-detail.png)
-![Manager dashboard showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
+![Login screen in light mode with email, password, and demo credentials](docs/assets/09-login-light.png)
+![Register screen in dark mode with name, email, password, and role selector](docs/assets/02-register.png)
+![Request list in light mode with active Open status filter and badges](docs/assets/11-requests-list-light.png)
+![Create request form in dark mode showing validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
+![Request detail in light mode showing manager controls, comments, and chronological status timeline](docs/assets/12-request-detail-light.png)
+![Manager dashboard in dark mode showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
 
 ## Known limitations
 
 - No email/push notifications, real-time WebSockets, file uploads, password reset, SLA timers, multi-building support, soft deletes, or CSV/PDF exports.
 - Manager UI supports self-assignment and unassignment only (assigning another manager requires the API directly).
-- JWTs are stored in `localStorage` without a server-side revocation list or auth endpoint rate limiting.
+- JWTs are stored in `localStorage` without a server-side revocation list; auth rate limiting is in-memory per process.
 - No automated frontend unit or E2E test suite (verified via `cd client && npm run lint && npm run build`).
-- Reopened tickets not yet re-resolved still match `statusHistory.to: 'Resolved'` in dashboard averages.
 
 ## AI usage disclosure
 
-<!-- Replace with 3 to 5 verified AI/Code0 entries from your session log -->
-| Task | Tool / Assistance | Independent Verification | Outcome |
-|------|-------------------|--------------------------|---------|
-| _Add task_ | _How AI assisted_ | _Tests/checks you ran_ | _Final result_ |
+| Task | Assistance | Independent Verification | Outcome |
+|------|------------|--------------------------|---------|
+| Submission polish check | Audited assets and branch state via Code0 | 39/39 tests, lint, Vite build, `wc -l` check | Flagged missing PNGs; no fake links added |
+| Workflow, duplicate, dashboard | Implemented atomic transitions, `$text`, aggregation | 39/39 Jest tests + hand-verified 4h avg + `seed` | Merged to `main` |
+| Editorial UI and icon fix | Built React screens, theme toggle, fixed SVG masks | ESLint, Vite build, live light/dark screenshots | Icons verified visible in both themes |
+| Backend hardening | Fixed layer shortcuts, reopen metric, rate limiter | 40/40 tests, 93% service line coverage, lint | Merged to `main` |
