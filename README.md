@@ -2,7 +2,7 @@
 
 DwellOps is a MERN maintenance request tracker for tenants and managers in small residential buildings. Tenants submit and track repair tickets with live duplicate alerts, while managers triage, assign, enforce status transitions, and measure resolution turnaround.
 
-![DwellOps Manager Dashboard showing status counts, average resolution hours, and oldest unresolved requests](docs/assets/06-manager-dashboard.png)
+![DwellOps Manager Dashboard in light mode showing status counts, average resolution hours, and oldest unresolved requests](docs/assets/08-manager-dashboard-light.png)
 
 [Problem](#problem) | [Solution](#solution) | [Quick start](#quick-start) | [Architecture](#architecture) | [Testing](#testing) | [Limitations](#known-limitations)
 
@@ -62,12 +62,12 @@ Measured result: 6 test suites passed, 39 tests passed (`health`, `auth`, `reque
 
 Capture details and seeded states are documented in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
-![Login screen with email, password, and demo credentials](docs/assets/01-login.png)
-![Register screen with name, email, password, and tenant or manager role selector](docs/assets/02-register.png)
-![Request list with active Open status filter, Clear button, and status/priority badges](docs/assets/03-requests-list.png)
-![Create request form displaying description validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
-![Request detail view showing manager controls, comments, and chronological status timeline](docs/assets/05-request-detail.png)
-![Manager dashboard showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
+![Login screen in light mode with email, password, and demo credentials](docs/assets/09-login-light.png)
+![Register screen in dark mode with name, email, password, and role selector](docs/assets/02-register.png)
+![Request list in light mode with active Open status filter and badges](docs/assets/11-requests-list-light.png)
+![Create request form in dark mode showing validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
+![Request detail in light mode showing manager controls, comments, and chronological status timeline](docs/assets/12-request-detail-light.png)
+![Manager dashboard in dark mode showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
 
 ## Known limitations
 
