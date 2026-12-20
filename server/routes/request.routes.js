@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
 import {
+  addComment,
   create,
   getById,
   list,
   remove,
   update,
+  updateStatus,
 } from '../controllers/request.controller.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -59,6 +61,28 @@ const updateRequestValidation = [
     .optional()
     .isIn(REQUEST_PRIORITIES)
     .withMessage(`Priority must be one of: ${REQUEST_PRIORITIES.join(', ')}`),
+  body('assignedTo')
+    .optional({ nullable: true })
+    .custom((value) => {
+      if (value === null || value === '') return true;
+      return /^[0-9a-fA-F]{24}$/.test(String(value));
+    })
+    .withMessage('assignedTo must be a valid user ID or null'),
+];
+
+const updateStatusValidation = [
+  ...idParamValidation,
+  body('status')
+    .isIn(REQUEST_STATUSES)
+    .withMessage(`Status must be one of: ${REQUEST_STATUSES.join(', ')}`),
+];
+
+const addCommentValidation = [
+  ...idParamValidation,
+  body('text')
+    .trim()
+    .isLength({ min: 1, max: 1000 })
+    .withMessage('Comment text must be between 1 and 1000 characters'),
 ];
 
 const listRequestValidation = [
@@ -96,6 +120,14 @@ router.post(
 );
 router.get('/:id', idParamValidation, validate, getById);
 router.patch('/:id', updateRequestValidation, validate, update);
+router.patch(
+  '/:id/status',
+  requireRole('manager'),
+  updateStatusValidation,
+  validate,
+  updateStatus
+);
+router.post('/:id/comments', addCommentValidation, validate, addComment);
 router.delete('/:id', idParamValidation, validate, remove);
 
 export default router;
