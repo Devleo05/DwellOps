@@ -70,3 +70,6 @@ cd client && npm run lint
 | Method | Path | Access | Description |
 |--------|------|--------|-------------|
 | GET | `/api/health` | Public | API health check |
+| POST | `/api/auth/register` | Public | Register tenant or manager account |
+| POST | `/api/auth/login` | Public | Authenticate and receive JWT |
+| GET | `/api/auth/me` | Authenticated | Get current authenticated user |
