@@ -26,6 +26,7 @@ function GuestOnly({ children }) {
 export default function App() {
   return (
     <AuthProvider>
+      <div className="ambient-grid" aria-hidden="true" />
       <BrowserRouter>
         <Routes>
           <Route

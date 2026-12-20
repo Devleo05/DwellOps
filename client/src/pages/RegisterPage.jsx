@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
 
 export default function RegisterPage() {
@@ -67,11 +69,25 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-shell">
-      <div className="card auth-card">
+      <div className="auth-theme-corner">
+        <ThemeToggle />
+      </div>
+      <div className="panel auth-card">
+        <div className="brand">
+          <span className="brand-mark">
+            <Icon name="wrench" size={16} />
+          </span>
+          DwellOps
+        </div>
         <h1>Create Account</h1>
         <p className="muted">Join DwellOps as a tenant or building manager.</p>
 
-        {error && <div className="alert alert-error">{error}</div>}
+        {error && (
+          <div className="alert alert-error">
+            <Icon name="alert" size={16} />
+            <span>{error}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="stack" noValidate>
           <label className="field">

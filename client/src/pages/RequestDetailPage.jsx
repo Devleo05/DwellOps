@@ -7,6 +7,7 @@ import {
   updateRequestApi,
   updateRequestStatusApi,
 } from '../api/requests.js';
+import Icon from '../components/Icon.jsx';
 import { PriorityBadge, StatusBadge } from '../components/StatusBadge.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
 
@@ -187,19 +188,21 @@ export default function RequestDetailPage() {
           {canTenantEdit && !editing && (
             <button
               type="button"
-              className="btn btn-secondary"
+              className="button button-secondary"
               onClick={() => setEditing(true)}
             >
+              <Icon name="edit" size={15} />
               Edit
             </button>
           )}
           {canDelete && (
             <button
               type="button"
-              className="btn btn-danger"
+              className="button button-danger"
               disabled={busy}
               onClick={handleDelete}
             >
+              <Icon name="trash" size={15} />
               Delete
             </button>
           )}
@@ -375,8 +378,11 @@ export default function RequestDetailPage() {
             </section>
           )}
 
-          <section className="card stack">
-            <h3>Comments ({item.comments?.length || 0})</h3>
+          <section className="panel stack">
+            <h3 className="inline-icon-heading">
+              <Icon name="comment" size={17} />
+              Comments (<span className="mono">{item.comments?.length || 0}</span>)
+            </h3>
 
             {item.comments?.length ? (
               <ul className="comment-list">
@@ -421,8 +427,11 @@ export default function RequestDetailPage() {
           </section>
         </div>
 
-        <aside className="card stack">
-          <h3>Status Timeline</h3>
+        <aside className="panel stack">
+          <h3 className="inline-icon-heading">
+            <Icon name="clock" size={17} />
+            Status Timeline
+          </h3>
           <ol className="timeline">
             {(item.statusHistory || []).map((entry, idx) => (
               <li key={`${entry.to}-${idx}`} className="timeline-item">

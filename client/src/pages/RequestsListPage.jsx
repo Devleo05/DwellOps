@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listRequestsApi } from '../api/requests.js';
+import Icon from '../components/Icon.jsx';
 import { PriorityBadge, StatusBadge } from '../components/StatusBadge.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
 
@@ -77,19 +78,24 @@ export default function RequestsListPage() {
               ? 'All Maintenance Requests'
               : 'My Maintenance Requests'}
           </h1>
-          <p className="muted">
+          <p className="muted mono small">
             {pagination.total} total request{pagination.total === 1 ? '' : 's'}
           </p>
         </div>
 
         {user?.role === 'tenant' && (
-          <Link to="/requests/new" className="btn btn-primary">
-            + New Request
+          <Link to="/requests/new" className="button button-primary">
+            <Icon name="plus" size={16} />
+            New Request
           </Link>
         )}
       </div>
 
-      <section className="card filter-bar">
+      <section className="panel filter-bar">
+        <span className="filter-label">
+          <Icon name="filter" size={15} />
+          Filters
+        </span>
         <select
           aria-label="Filter by status"
           value={filters.status}

@@ -4,6 +4,7 @@ import {
   createRequestApi,
   findSimilarRequestsApi,
 } from '../api/requests.js';
+import Icon from '../components/Icon.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { useDebounce } from '../hooks/useDebounce.js';
 
@@ -115,14 +116,20 @@ export default function CreateRequestPage() {
             Describe the issue clearly so building staff can triage it quickly.
           </p>
         </div>
-        <Link to="/requests" className="btn btn-secondary">
+        <Link to="/requests" className="button button-secondary">
+          <Icon name="arrow-left" size={15} />
           Back to Requests
         </Link>
       </div>
 
       <div className="split-grid">
-        <form onSubmit={handleSubmit} className="card stack" noValidate>
-          {error && <div className="alert alert-error">{error}</div>}
+        <form onSubmit={handleSubmit} className="panel stack" noValidate>
+          {error && (
+            <div className="alert alert-error">
+              <Icon name="alert" size={16} />
+              <span>{error}</span>
+            </div>
+          )}
 
           <label className="field">
             <span>Title (5–100 chars)</span>
@@ -187,8 +194,11 @@ export default function CreateRequestPage() {
           </button>
         </form>
 
-        <aside className="card similar-panel">
-          <h3>Similar Open Requests</h3>
+        <aside className="panel similar-panel stack">
+          <h3 className="inline-icon-heading">
+            <Icon name="alert" size={17} />
+            Similar Open Requests
+          </h3>
           <p className="muted small">
             Checks open building issues while you type to avoid duplicates.
           </p>

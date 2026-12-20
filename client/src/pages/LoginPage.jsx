@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
 
 export default function LoginPage() {
@@ -35,11 +37,25 @@ export default function LoginPage() {
 
   return (
     <div className="auth-shell">
-      <div className="card auth-card">
-        <h1>DwellOps</h1>
-        <p className="muted">Sign in to manage building maintenance requests.</p>
+      <div className="auth-theme-corner">
+        <ThemeToggle />
+      </div>
+      <div className="panel auth-card">
+        <div className="brand">
+          <span className="brand-mark">
+            <Icon name="wrench" size={16} />
+          </span>
+          DwellOps
+        </div>
+        <h1>Sign in</h1>
+        <p className="muted">Manage residential building maintenance requests.</p>
 
-        {error && <div className="alert alert-error">{error}</div>}
+        {error && (
+          <div className="alert alert-error">
+            <Icon name="alert" size={16} />
+            <span>{error}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="stack" noValidate>
           <label className="field">

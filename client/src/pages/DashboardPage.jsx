@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchDashboardApi } from '../api/dashboard.js';
+import Icon from '../components/Icon.jsx';
 import { PriorityBadge, StatusBadge } from '../components/StatusBadge.jsx';
 
 export default function DashboardPage() {
@@ -58,33 +59,37 @@ export default function DashboardPage() {
             Live building maintenance backlog and turnaround metrics.
           </p>
         </div>
-        <Link to="/requests" className="btn btn-secondary">
+        <Link to="/requests" className="button button-secondary">
+          <Icon name="list" size={15} />
           View All Requests
         </Link>
       </div>
 
       <section className="stat-grid">
         {Object.entries(countsByStatus).map(([status, count]) => (
-          <div key={status} className="card stat-card">
-            <span className="muted small">{status}</span>
+          <div key={status} className="panel stat-card">
+            <span className="muted small mono">{status}</span>
             <strong className="stat-value">{count}</strong>
           </div>
         ))}
-        <div className="card stat-card stat-highlight">
-          <span className="muted small">Avg Open → Resolved</span>
+        <div className="panel stat-card stat-highlight">
+          <span className="muted small mono">Avg Open → Resolved</span>
           <strong className="stat-value">
             {averageResolutionTime.averageResolutionHours !== null
               ? `${averageResolutionTime.averageResolutionHours}h`
               : '—'}
           </strong>
-          <span className="muted small">
+          <span className="muted small mono">
             {averageResolutionTime.resolvedCount} resolved
           </span>
         </div>
       </section>
 
-      <section className="card stack">
-        <h2>Oldest Unresolved Requests</h2>
+      <section className="panel stack">
+        <h2 className="inline-icon-heading">
+          <Icon name="clock" size={18} />
+          Oldest Unresolved Requests
+        </h2>
         {oldestUnresolved.length === 0 ? (
           <p className="muted">All requests are resolved or closed.</p>
         ) : (
@@ -112,7 +117,7 @@ export default function DashboardPage() {
                       <PriorityBadge priority={req.priority} />
                     </td>
                     <td>{req.assignedTo?.name || 'Unassigned'}</td>
-                    <td>{req.ageHours}h</td>
+                    <td className="mono">{req.ageHours}h</td>
                   </tr>
                 ))}
               </tbody>
