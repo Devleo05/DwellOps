@@ -1,7 +1,15 @@
 import Request from '../models/Request.js';
+import User from '../models/User.js';
 import AppError from '../middleware/AppError.js';
 
 const USER_PUBLIC_FIELDS = 'name email role';
+
+export const ALLOWED_TRANSITIONS = {
+  Open: ['In Progress'],
+  'In Progress': ['Resolved'],
+  Resolved: ['Closed', 'In Progress'],
+  Closed: [],
+};
 
 function populateRequest(query) {
   return query
@@ -152,6 +160,28 @@ export async function updateRequest(requestId, payload, user) {
     }
   }
 
+  if (user.role === 'manager' && payload.assignedTo !== undefined) {
+    if (payload.assignedTo === null || payload.assignedTo === '') {
+      requestDoc.assignedTo = null;
+    } else {
+      const assignee = await User.findById(payload.assignedTo).lean();
+      if (!assignee || assignee.role !== 'manager') {
+        throw new AppError(
+          400,
+          'INVALID_ASSIGNEE',
+          'Requests can only be assigned to users with the manager role',
+          [
+            {
+              field: 'assignedTo',
+              message: 'Assignee must be an existing manager',
+            },
+          ]
+        );
+      }
+      requestDoc.assignedTo = assignee._id;
+    }
+  }
+
   const allowedFields =
     user.role === 'manager'
       ? ['title', 'description', 'category', 'priority']
@@ -168,6 +198,92 @@ export async function updateRequest(requestId, payload, user) {
 
   await requestDoc.save();
   return populateRequest(Request.findById(requestDoc._id));
+}
+
+export async function updateRequestStatus(requestId, nextStatus, user) {
+  const existing = await Request.findById(requestId).select('status').lean();
+  if (!existing) {
+    throw new AppError(404, 'REQUEST_NOT_FOUND', 'Maintenance request not found');
+  }
+
+  const currentStatus = existing.status;
+  if (currentStatus === 'Closed') {
+    throw new AppError(
+      409,
+      'REQUEST_CLOSED',
+      'Closed requests are read-only and cannot change status'
+    );
+  }
+
+  const allowedNext = ALLOWED_TRANSITIONS[currentStatus] || [];
+  if (!allowedNext.includes(nextStatus)) {
+    throw new AppError(
+      409,
+      'INVALID_STATUS_TRANSITION',
+      `Cannot transition status from ${currentStatus} to ${nextStatus}`
+    );
+  }
+
+  const updated = await Request.findOneAndUpdate(
+    { _id: requestId, status: currentStatus },
+    {
+      $set: { status: nextStatus },
+      $push: {
+        statusHistory: {
+          from: currentStatus,
+          to: nextStatus,
+          changedBy: user.id,
+          at: new Date(),
+        },
+      },
+    },
+    { new: true }
+  );
+
+  if (!updated) {
+    throw new AppError(
+      409,
+      'CONFLICT',
+      'Request status was changed concurrently; please refresh and retry'
+    );
+  }
+
+  return populateRequest(Request.findById(updated._id));
+}
+
+export async function addRequestComment(requestId, text, user) {
+  const requestDoc = await Request.findById(requestId);
+  if (!requestDoc) {
+    throw new AppError(404, 'REQUEST_NOT_FOUND', 'Maintenance request not found');
+  }
+
+  if (user.role === 'tenant' && getCreatorId(requestDoc) !== user.id) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'You can only comment on your own maintenance requests'
+    );
+  }
+
+  if (requestDoc.status === 'Closed') {
+    throw new AppError(
+      409,
+      'REQUEST_CLOSED',
+      'Closed requests are read-only and cannot accept comments'
+    );
+  }
+
+  requestDoc.comments.push({
+    author: user.id,
+    text: text.trim(),
+    createdAt: new Date(),
+  });
+
+  await requestDoc.save();
+  const populated = await populateRequest(Request.findById(requestDoc._id));
+  const latestComment = populated.comments[populated.comments.length - 1];
+
+  return { request: populated, comment: latestComment };
 }
 
 export async function deleteRequest(requestId, user) {
