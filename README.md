@@ -62,14 +62,14 @@ Measured result: 6 test suites passed, 39 tests passed (`health`, `auth`, `reque
 
 Capture details and seeded states are documented in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
-![Login screen with email, password, and demo credentials](docs/assets/01-login.png)
-![Register screen with name, email, password, and tenant or manager role selector](docs/assets/02-register.png)
-![Request list with active Open status filter, Clear button, and status/priority badges](docs/assets/03-requests-list.png)
-![Create request form displaying description validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
-![Request detail view showing manager controls, comments, and chronological status timeline](docs/assets/05-request-detail.png)
-![Manager dashboard showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
-![Create request form in light mode showing inline validation error and live similar open requests panel](docs/assets/07-create-light.png)
-![Manager dashboard in light mode showing status count cards, average resolution hours, and oldest unresolved table](docs/assets/08-manager-dashboard-light.png)
+| Screen | Dark Mode | Light Mode |
+|--------|-----------|------------|
+| Login | ![Login dark](docs/assets/01-login.png) | ![Login light](docs/assets/09-login-light.png) |
+| Register | ![Register dark](docs/assets/02-register.png) | ![Register light](docs/assets/10-register-light.png) |
+| Request List (Filtered) | ![Request list dark](docs/assets/03-requests-list.png) | ![Request list light](docs/assets/11-requests-list-light.png) |
+| Create + Duplicate Alert | ![Create form dark](docs/assets/04-create-validation-and-similar.png) | ![Create form light](docs/assets/07-create-light.png) |
+| Request Detail | ![Request detail dark](docs/assets/05-request-detail.png) | ![Request detail light](docs/assets/12-request-detail-light.png) |
+| Manager Dashboard | ![Manager dashboard dark](docs/assets/06-manager-dashboard.png) | ![Manager dashboard light](docs/assets/08-manager-dashboard-light.png) |
 
 ## Known limitations
 
