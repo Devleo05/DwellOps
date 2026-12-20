@@ -257,10 +257,13 @@ Backend tests run with Jest (`NODE_OPTIONS=--experimental-vm-modules jest`), Sup
 | `server/tests/workflow.test.js` | 6 | Full transition chain including reopen (`Resolved -> In Progress`) and recorded `statusHistory`; disallowed transitions return 409 without mutating DB; tenant status call 403; simultaneous `Promise.all` status race yields `[200, 409]` and 2 history entries; manager-only assignment (manager 200, tenant 400, unassign 200); comments 201/403/409 on Closed |
 | `server/tests/similar.test.js` | 3 | Missing/short `q` returns 400; only `Open` requests match; tenant receives strictly `{ _id, title, status }` (no `description` or `createdBy`); manager receives full populated documents |
 | `server/tests/dashboard.test.js` | 3 | Tenant calling `/api/dashboard` gets 403; manager receives accurate `countsByStatus`, 5 `oldestUnresolved` ordered by age (`ageHours`), and `averageResolutionHours: 4` matching `(2h + 6h) / 2` from seeded `statusHistory`; reopened tickets currently `In Progress` are excluded from `averageResolutionTime` |
+| `server/tests/rateLimit.test.js` | 4 | Allows requests up to `maxRequests`, returns `429 RATE_LIMITED` when exceeded, resets after `windowMs`, and skips by default when `NODE_ENV === 'test'` |
+| `server/tests/errorHandler.test.js` | 4 | Normalizes Mongoose `ValidationError` (`400 VALIDATION_ERROR`), `CastError` (`400 INVALID_ID`), MongoDB duplicate key `11000` (`409 CONFLICT`), and unexpected `Error` (`500 INTERNAL_ERROR` without stack/message leaks) |
 
-Measured Jest coverage (6 suites, 40/40 tests passing):
+Measured Jest coverage (8 suites, 48/48 tests passing):
 - `server/services`: **91.89% statements, 81.25% branches, 100% functions, 93.00% lines** (`dashboard.service.js`: 100%, `request.service.js`: 91.08% stmts / 92.70% lines, `auth.service.js`: 90.62%).
-- All backend files: **86.11% statements, 65.17% branches, 94.91% functions, 87.42% lines**.
+- `server/middleware`: **89.47% statements, 72.13% branches, 100% functions, 90.27% lines** (`errorHandler.js`: 95.23% stmts / 94.73% lines, `rateLimit.js`: 83.33% stmts / 88.23% lines).
+- All backend files: **91.66% statements, 74.01% branches, 98.30% functions, 92.57% lines**.
 
 Frontend verification runs `cd client && npm run lint` and `cd client && npm run build`; there are no automated React component or E2E tests.
 
