@@ -60,11 +60,11 @@ Measured result: 6 test suites passed, 39 tests passed (`health`, `auth`, `reque
 
 ## Screenshots
 
-Capture instructions are in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) (images pending manual capture into `docs/assets/`).
+Capture details and seeded states are documented in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
 ![Login screen with email, password, and demo credentials](docs/assets/01-login.png)
 ![Register screen with name, email, password, and tenant or manager role selector](docs/assets/02-register.png)
-![Request list with active status filter, badges, and pagination controls](docs/assets/03-requests-list.png)
+![Request list with active Open status filter, Clear button, and status/priority badges](docs/assets/03-requests-list.png)
 ![Create request form displaying description validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
 ![Request detail view showing manager controls, comments, and chronological status timeline](docs/assets/05-request-detail.png)
 ![Manager dashboard showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
