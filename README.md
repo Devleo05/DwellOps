@@ -68,6 +68,8 @@ Capture details and seeded states are documented in [docs/SCREENSHOTS.md](docs/S
 ![Create request form displaying description validation error and live similar open requests panel](docs/assets/04-create-validation-and-similar.png)
 ![Request detail view showing manager controls, comments, and chronological status timeline](docs/assets/05-request-detail.png)
 ![Manager dashboard showing status count cards, average Open-to-Resolved hours, and 5 oldest unresolved tickets](docs/assets/06-manager-dashboard.png)
+![Create request form in light mode showing inline validation error and live similar open requests panel](docs/assets/07-create-light.png)
+![Manager dashboard in light mode showing status count cards, average resolution hours, and oldest unresolved table](docs/assets/08-manager-dashboard-light.png)
 
 ## Known limitations
 
